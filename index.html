@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>加入 Tidal</title>
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #F9F6F1; color: #2D2926;
+    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  }
+  main { width: 100%; max-width: 360px; padding: 32px 24px; text-align: center; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 6px; }
+  .meta { color: #6A5F55; font-size: 15px; margin: 0 0 28px; min-height: 1.5em; }
+  .button {
+    display: block; padding: 14px 0; border-radius: 14px;
+    background: #2D2926; color: #FFFFFF; text-decoration: none; font-weight: 600;
+  }
+  .button:active { opacity: 0.8; }
+  .hint { color: #A89F95; font-size: 13px; margin: 14px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">加入 Tidal</h1>
+  <p id="meta" class="meta"></p>
+  <a id="open" class="button" href="#" hidden>打开 Tidal</a>
+  <p id="hint" class="hint" hidden>系统问要不要在 Tidal 中打开时，点「打开」</p>
+  <p id="error" class="hint" hidden>链接不完整，回到对话里再点一次</p>
+</main>
+<script>
+(function () {
+  // 推送里的链接是 https://…/tidal-link/#d=<base64url>
+  // # 后面的内容不会发给服务器，这里只是把它原样转成 tidal://add?d=…
+  var d = new URLSearchParams(location.hash.slice(1)).get('d') || '';
+  d = d.replace(/=+$/, '');
+  if (!/^[A-Za-z0-9_-]{4,16000}$/.test(d)) {
+    document.getElementById('error').hidden = false;
+    return;
+  }
+  var target = 'tidal://add?d=' + d;
+  var open = document.getElementById('open');
+  open.href = target;
+  open.hidden = false;
+  document.getElementById('hint').hidden = false;
+
+  // 只为显示标题和项数；看不懂也不影响打开，Tidal 自己会判断
+  try {
+    var b64 = d.replace(/-/g, '+').replace(/_/g, '/');
+    b64 += '==='.slice((b64.length + 3) % 4);
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (typeof data.title === 'string' && data.title.trim()) {
+      document.getElementById('title').textContent = data.title.trim();
+    }
+    var parts = [];
+    if (typeof data.category === 'string' && data.category) parts.push(data.category);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data.date || '');
+    if (m) parts.push(Number(m[2]) + '月' + Number(m[3]) + '日');
+    if (Array.isArray(data.items) && data.items.length) parts.push(data.items.length + '项');
+    document.getElementById('meta').textContent = parts.join(' · ');
+  } catch (e) {}
+
+  setTimeout(function () { location.href = target; }, 300);
+})();
+</script>
+</body>
+</html>
